@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G1466 – Distill Color Reservoirs</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD -->
+    <header class="top-hud" aria-label="Game status">
+      <div class="hud-brand">
+        <span class="brand-badge">G1466</span>
+        <h1 class="game-title">Distill Color Reservoirs</h1>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="hud-pill">
+          <span class="hud-label">Level</span>
+          <span id="hud-level" class="hud-value">01 / 02</span>
+        </div>
+
+        <div class="hud-pill">
+          <span class="hud-label">Score</span>
+          <span id="hud-score" class="hud-value">0000</span>
+        </div>
+
+        <div class="hud-pill">
+          <span class="hud-label">Transfers</span>
+          <span id="hud-transfers" class="hud-value">10 / 10</span>
+        </div>
+
+        <div class="hud-pill hud-resource-pill">
+          <div class="resource-header">
+            <span class="hud-label">Resources</span>
+            <span id="hud-resources" class="hud-value">160 mL</span>
+          </div>
+          <div class="resource-bar-track">
+            <div id="hud-resources-bar" class="resource-bar-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="hud-pill hud-contamination-pill">
+          <div class="resource-header">
+            <span class="hud-label">Contamination</span>
+            <span id="hud-contamination" class="hud-value">0% / 100%</span>
+          </div>
+          <div class="resource-bar-track">
+            <div id="hud-contamination-bar" class="contamination-bar-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-sound" class="btn btn-icon" type="button" title="Toggle Sound (M)" aria-label="Toggle sound">
+          <span id="sound-icon" aria-hidden="true">🔊</span>
+          <span id="sound-label">Sound</span>
+        </button>
+        <button id="btn-pause" class="btn btn-icon" type="button" title="Pause (P / Esc)" aria-label="Pause game">
+          <span class="pause-bars" aria-hidden="true"><span></span><span></span></span>
+          <span>Pause</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Puzzle Stage -->
+    <main class="stage-wrapper">
+      <div id="canvas-frame" class="canvas-frame">
+        <canvas id="game-canvas" width="1280" height="720" aria-label="Distillation laboratory puzzle"></canvas>
+
+        <!-- Noisy Color Clues & Distilled Signal Panel -->
+        <aside class="clues-panel" aria-label="Noisy RGB channel clues">
+          <div class="clues-header">
+            <span class="clues-title">NOISY SENSOR READINGS</span>
+            <span class="clues-rule">Rule: Median = Target mL</span>
+          </div>
+          <div class="clues-grid">
+            <div class="clue-row clue-row--red" data-channel="red">
+              <span class="clue-ch">R</span>
+              <span id="clue-readings-red" class="clue-readings">[48, 53, 50]</span>
+              <span id="clue-signal-red" class="clue-signal">?</span>
+            </div>
+            <div class="clue-row clue-row--green" data-channel="green">
+              <span class="clue-ch">G</span>
+              <span id="clue-readings-green" class="clue-readings">[28, 33, 30]</span>
+              <span id="clue-signal-green" class="clue-signal">?</span>
+            </div>
+            <div class="clue-row clue-row--blue" data-channel="blue">
+              <span class="clue-ch">B</span>
+              <span id="clue-readings-blue" class="clue-readings">[18, 23, 20]</span>
+              <span id="clue-signal-blue" class="clue-signal">?</span>
+            </div>
+          </div>
+        </aside>
+
+        <div id="status-toast" class="status-toast" aria-live="polite"></div>
+      </div>
+
+      <!-- Game Overlays -->
+      <div id="overlay-backdrop" class="overlay-backdrop hidden" role="dialog" aria-modal="true">
+        <!-- MENU -->
+        <section id="overlay-menu" class="overlay-card hidden">
+          <div class="overlay-eyebrow">FUTURISTIC LAB PUZZLE</div>
+          <h2 class="overlay-title">G1466: Distill Color Reservoirs</h2>
+          <p class="overlay-subtitle">
+            Analyze noisy RGB sensor readings, distill each channel's median signal,
+            and time your transfers past laboratory blockers without contaminating the target vessel.
+          </p>
+          <div class="menu-controls-hint">
+            <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Select Channel</span>
+            <span><kbd>D</kbd> / <kbd>Space</kbd> Distill Signal</span>
+            <span><kbd>←</kbd><kbd>→</kbd> Dose mL</span>
+            <span><kbd>T</kbd> / <kbd>Enter</kbd> Transfer</span>
+            <span><kbd>P</kbd> Pause</span>
+          </div>
+          <div class="overlay-actions">
+            <button id="btn-start-game" class="btn btn-primary" type="button">Start Level 1</button>
+            <button id="btn-select-lvl2" class="btn btn-secondary" type="button">Play Level 2</button>
+          </div>
+        </section>
+
+        <!-- INTRO -->
+        <section id="overlay-intro" class="overlay-card hidden">
+          <div id="intro-eyebrow" class="overlay-eyebrow">LEVEL 01</div>
+          <h2 id="intro-title" class="overlay-title">Primary Calibration</h2>
+          <p id="intro-desc" class="overlay-subtitle"></p>
+          <div class="intro-target-preview">
+            <span id="intro-swatch" class="target-swatch">?</span>
+            <div class="target-meta">
+              <span class="target-meta-label">Target Mixture</span>
+              <span id="intro-target-info" class="target-meta-value">ENCRYPTED • 100 mL total</span>
+            </div>
+          </div>
+          <div class="overlay-actions">
+            <button id="btn-begin-level" class="btn btn-primary" type="button">Begin Level</button>
+            <button id="btn-intro-menu" class="btn btn-ghost" type="button">Main Menu</button>
+          </div>
+        </section>
+
+        <!-- PAUSED -->
+        <section id="overlay-pause" class="overlay-card hidden">
+          <div class="overlay-eyebrow">SIMULATION PAUSED</div>
+          <h2 class="overlay-title">Lab Operations Halted</h2>
+          <p class="overlay-subtitle">Reservoirs, distillation core, and conduit blockers are frozen.</p>
+          <div class="overlay-actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-pause-restart" class="btn btn-secondary" type="button">Restart Level</button>
+            <button id="btn-pause-menu" class="btn btn-ghost" type="button">Main Menu</button>
+          </div>
+        </section>
+
+        <!-- LEVEL_COMPLETE -->
+        <section id="overlay-level-complete" class="overlay-card overlay-card--win hidden">
+          <div class="overlay-eyebrow">LEVEL 01 COMPLETE</div>
+          <h2 class="overlay-title">Calibration Successful</h2>
+          <p id="lc-desc" class="overlay-subtitle">Target vessel calibrated within purity limits.</p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Score</span>
+              <span id="lc-score" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Contamination</span>
+              <span id="lc-contamination" class="stat-value">0%</span>
+            </div>
+          </div>
+          <div class="overlay-actions">
+            <button id="btn-continue-level" class="btn btn-primary" type="button">Continue to Level 2</button>
+            <button id="btn-lc-replay" class="btn btn-secondary" type="button">Replay Level 1</button>
+            <button id="btn-lc-menu" class="btn btn-ghost" type="button">Main Menu</button>
+          </div>
+        </section>
+
+        <!-- VICTORY -->
+        <section id="overlay-victory" class="overlay-card overlay-card--win hidden">
+          <div class="overlay-eyebrow">ALL STAGES CLEARED</div>
+          <h2 class="overlay-title">Laboratory Victory</h2>
+          <p class="overlay-subtitle">
+            Both color distillation chambers were calibrated with precision under full resource constraints.
+          </p>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-label">Final Score</span>
+              <span id="vic-score" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Contamination</span>
+              <span id="vic-contamination" class="stat-value">0%</span>
+            </div>
+          </div>
+          <div class="overlay-actions">
+            <button id="btn-vic-replay" class="btn btn-primary" type="button">Play Again</button>
+            <button id="btn-vic-menu" class="btn btn-ghost" type="button">Main Menu</button>
+          </div>
+        </section>
+
+        <!-- GAME_OVER -->
+        <section id="overlay-game-over" class="overlay-card overlay-card--lose hidden">
+          <div class="overlay-eyebrow">GAME OVER</div>
+          <h2 id="lose-title" class="overlay-title">Experiment Failed</h2>
+          <p id="lose-desc" class="overlay-subtitle">
+            Contamination exceeded threshold or resources were exhausted.
+          </p>
+          <div class="overlay-actions">
+            <button id="btn-lose-retry" class="btn btn-primary" type="button">Retry Level</button>
+            <button id="btn-lose-menu" class="btn btn-ghost" type="button">Main Menu</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom Control Panel -->
+    <footer class="bottom-panel" aria-label="Distillation controls">
+      <div class="control-group">
+        <span class="control-label">Reservoir</span>
+        <div class="reservoir-selector" role="group" aria-label="Select primary reservoir">
+          <button id="btn-res-red" class="res-btn res-btn--red active" data-reservoir="red" type="button">
+            <span class="res-dot"></span>
+            <span>Red</span>
+            <kbd>1</kbd>
+          </button>
+          <button id="btn-res-green" class="res-btn res-btn--green" data-reservoir="green" type="button">
+            <span class="res-dot"></span>
+            <span>Green</span>
+            <kbd>2</kbd>
+          </button>
+          <button id="btn-res-blue" class="res-btn res-btn--blue" data-reservoir="blue" type="button">
+            <span class="res-dot"></span>
+            <span>Blue</span>
+            <kbd>3</kbd>
+          </button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">Dose Volume</span>
+        <div class="quantity-control">
+          <button id="btn-qty-dec" class="btn btn-step" type="button" title="Decrease volume (-)">−</button>
+          <div class="qty-readout">
+            <span id="qty-value">10</span>
+            <span class="qty-unit">mL</span>
+          </div>
+          <button id="btn-qty-inc" class="btn btn-step" type="button" title="Increase volume (+)">+</button>
+        </div>
+      </div>
+
+      <div class="control-group control-group--actions">
+        <button id="btn-distill" class="btn btn-action btn-distill" type="button" title="Distill Median Signal for Selected Channel (D / Space)">
+          <span>Distill Signal</span>
+          <kbd>D</kbd>
+        </button>
+        <button id="btn-transfer" class="btn btn-action btn-transfer" type="button" title="Transfer Dose to Target Container (T / Enter)">
+          <span>Transfer</span>
+          <kbd>T</kbd>
+        </button>
+        <button id="btn-restart" class="btn btn-ghost" type="button" title="Restart Level (R)">
+          <span>Restart</span>
+          <kbd>R</kbd>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script defer src="game.js"></script>
+</body>
+</html>
